@@ -5,10 +5,18 @@ const { registerUser, loginUser, getMe, logout, updateDetails, updatePassword } 
 
 const router = express.Router()
 
-router.post('/register', registerUser)
+const validate = require('../middleware/validate')
+const userSchema = require('../models/validations/userSchema')
+
+router.post('/register', validate(userSchema), registerUser)
+// router.post('/register', registerUser)
 router.post('/login', loginUser)
+
 router.get('/me', protect, getMe)
+// TODO:  logout, updateDetails, updatePassword
+
 router.get('/logout', protect, logout)
 router.put('/updatedetails', protect, updateDetails)
 router.put('/updatepassword', protect, updatePassword)
+
 module.exports = router

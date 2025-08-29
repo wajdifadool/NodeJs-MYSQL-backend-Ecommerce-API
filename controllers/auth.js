@@ -1,19 +1,26 @@
 const asyncHandler = require('../middleware/async')
 const ErrorResponse = require('../utils/errorResponse')
+
+const UserModel = require('../models/UserModel')
 const User = require('../models/User')
 
 // @desc    Register new user
 // @route   POST /api/v1/auth/register
 // @access  Public
 exports.registerUser = asyncHandler(async (req, res, next) => {
+  console.log('registerUser called')
   const { name, email, password, role } = req.body
 
-  let user = await User.findOne({ email })
-  if (user) {
+  let existingUser = await UserModel.findByEmail(email)
+
+  if (existingUser) {
     return next(new ErrorResponse('Email already registered', 409))
   }
 
-  user = await User.create({ name, email, role, password })
+  const user_obj = { name, email, role, password }
+  let user = await UserModel.create(user_obj)
+
+  console.log(user)
   sendTokenResponse(user, 201, res)
 })
 
@@ -29,12 +36,14 @@ exports.loginUser = asyncHandler(async (req, res, next) => {
   }
 
   // Check for user
-  const user = await User.findOne({ email }).select('+password')
+  const user = await UserModel.findByEmail(email, true)
+
+  // const user = await User.findOne({ email }).select('+password')
   if (!user) {
     return next(new ErrorResponse('Invalid credentials', 401))
   }
 
-  const isMatch = await user.matchPassword(password)
+  const isMatch = await UserModel.comparePassword(password, user.password)
   if (!isMatch) {
     return next(new ErrorResponse('Invalid credentials', 401))
   }
@@ -46,8 +55,8 @@ exports.loginUser = asyncHandler(async (req, res, next) => {
 // @route   GET /api/v1/auth/me
 // @access  Private
 exports.getMe = asyncHandler(async (req, res, next) => {
-  const user = await User.findById(req.user.id)
-  res.status(200).json({ success: true, data: user })
+  // const user = await UserModel.findById(req.user.id)
+  res.status(200).json({ success: true, data: req.user })
 })
 
 // @desc    Log out user and clear Cookie
@@ -98,7 +107,7 @@ exports.updatePassword = asyncHandler(async (req, res, next) => {
 
 // 🛠 Send token in response
 const sendTokenResponse = (user, statusCode, res) => {
-  const token = user.getSignedJwtToken()
+  const token = UserModel.generateJwtToken(user.id)
   const options = {
     // 30 days experies
     expires: new Date(Date.now() + process.env.JWT_COOKIE_EXPIRE * 864e5),

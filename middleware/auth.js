@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken')
 const asyncHandler = require('./async')
 const ErrorResponse = require('../utils/errorResponse')
 const User = require('../models/User')
-
+const UserModel = require('../models/UserModel')
 // Protect routes
 exports.protect = asyncHandler(async (req, res, next) => {
   console.log('middleware protect ran')
@@ -21,7 +21,8 @@ exports.protect = asyncHandler(async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET)
-    req.user = await User.findById(decoded.id)
+    req.user = await UserModel.findById(decoded.id)
+    // req.user = await User.findById(decoded.id)
 
     return next()
   } catch (err) {
