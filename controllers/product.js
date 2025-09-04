@@ -3,61 +3,31 @@ const Product = require('../models/Product')
 const ErrorResponse = require('../utils/errorResponse')
 const mongoose = require('mongoose')
 const Category = require('../models/Category')
+const ProductModel = require('../models/ProductModel')
 
 exports.createProduct = asyncHandler(async (req, res, next) => {
-  const product = await Product.create(req.body)
+  // const product = await Product.create(req.body)
+  const product = await ProductModel.create(req.body)
   res.status(201).json({ success: true, data: product })
 })
 
-// @desc    Get All products Todo
-// @route   Get /api/v1/products
-// @acsess  Public
+// @desc    Get all products (with pagination + optional categoryId filter)
+// @route   GET /api/v1/products
+// @access  Public
+
 exports.getProducts = asyncHandler(async (req, res, next) => {
   let { categoryId, page = 1, limit = 10 } = req.query
-  let my_query = {}
 
-  // if (categoryId)
-  //   {
-  //   const products = await Product.find({
-  //     categoryId: categoryId,
-  //   })
+  // convert to integers
+  page = parseInt(page, 10)
+  limit = parseInt(limit, 10)
 
-  //   return res.status(200).json({
-  //     success: true,
-  //     count: products.length,
-  //     data: products,
-  //   })
-  // }
+  const result = await ProductModel.findAll({ categoryId, page, limit })
 
-  page = parseInt(page)
-  limit = parseInt(limit)
-
-  // Add category to query if it exists
-  if (categoryId) {
-    my_query.categoryId = new mongoose.Types.ObjectId(`${categoryId}`)
-  }
-
-  //   TODO: page and limit must be >0
-  const skip = (page - 1) * limit // the n'th elements
-
-  const products = await Product.find(my_query)
-    .sort({ ['createdAt']: -1 })
-    .skip(skip)
-    .limit(limit)
-
-  const total = await Product.countDocuments(my_query)
-  const totalPages = Math.ceil(total / limit)
-
-  const response = {
+  res.status(200).json({
     success: true,
-    page,
-    limit,
-    total,
-    totalPages,
-    data: products,
-  }
-
-  res.status(200).json(response)
+    ...result, // includes page, limit, total, totalPages, data
+  })
 })
 
 // @desc    Get Product
@@ -66,13 +36,43 @@ exports.getProducts = asyncHandler(async (req, res, next) => {
 exports.getProduct = asyncHandler(async (req, res, next) => {
   const { productId } = req.params
 
-  const product = await Product.findById(productId)
+  const product = await ProductModel.findById(productId)
 
   if (!product) {
     return next(new ErrorResponse(`Product ${productId} not found`, 404))
   }
 
   res.status(200).json({ success: true, data: product })
+})
+
+// @desc    Update product
+// @route   PUT /api/v1/products/:productId
+// @access  Private (Admin only)
+exports.updateProduct = asyncHandler(async (req, res, next) => {
+  const { productId } = req.params
+
+  const updated = await Product.update(productId, req.body)
+
+  if (!updated) {
+    return next(new ErrorResponse(`Product ${productId} not found`, 404))
+  }
+
+  res.status(200).json({ success: true, message: 'Product updated' })
+})
+
+// @desc    Delete product
+// @route   DELETE /api/v1/products/:productId
+// @access  Private (Admin only)
+exports.deleteProduct = asyncHandler(async (req, res, next) => {
+  const { productId } = req.params
+
+  const deleted = await Product.delete(productId)
+
+  if (!deleted) {
+    return next(new ErrorResponse(`Product ${productId} not found`, 404))
+  }
+
+  res.status(200).json({ success: true, message: 'Product deleted' })
 })
 
 // @desc    Update Product
